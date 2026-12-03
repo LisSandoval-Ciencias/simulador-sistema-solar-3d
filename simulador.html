@@ -1,0 +1,80 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Simulador del Sistema Solar 3D</title>
+<style>
+body{margin:0;background:#050510;color:white;font-family:Arial;text-align:center} canvas{display:block;margin:auto} h1{margin:10px 0;font-size:24px} p{margin:5px} button{padding:5px 10px;border-radius:5px;cursor:pointer} #info{color:#b9dfff;font-size:14px} #error{color:orange}
+</style>
+</head>
+<body>
+<h1>Explorando el Sistema Solar</h1>
+<p>Simulador interactivo de rotación y traslación</p>
+<p>Modelo didáctico: tamaños y distancias no están a escala.</p>
+<div><button id="pause">Pausar</button> <label>Velocidad <input id="speed" type="range" min="0.1" max="5" step="0.1" value="1"></label> <button id="earth">Ver Tierra</button> <button id="all">Sistema completo</button> <label><input id="orbit" type="checkbox" checked> Traslación</label> <label><input id="spin" type="checkbox" checked> Rotación</label></div>
+<p>Tiempo acelerado; tamaños, distancias y velocidades de rotación no están a escala.</p>
+<p id="info">Seleccioná Ver Tierra para observar su eje y la iluminación solar.</p><div id="error">Cargando entorno 3D...</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+try {
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(55,1,0.1,500);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+function resize(){const w=innerWidth,h=Math.max(240,innerHeight-185);renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}
+resize(); window.addEventListener('resize',resize);
+document.body.appendChild(renderer.domElement);
+camera.position.set(0,46,66);
+const controls = new THREE.OrbitControls(camera,renderer.domElement);
+scene.add(new THREE.AmbientLight(0xffffff,0.055));
+const stars=[];for(let i=0;i<1800;i++){const a=Math.random()*Math.PI*2,z=Math.random()*2-1,r=180;stars.push(r*Math.sqrt(1-z*z)*Math.cos(a),r*z,r*Math.sqrt(1-z*z)*Math.sin(a));}
+const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(stars,3));scene.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xcbdcff,size:0.35})));
+function glow(){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,8,64,64,64);g.addColorStop(0,'rgba(255,200,70,0.9)');g.addColorStop(.35,'rgba(255,150,20,0.25)');g.addColorStop(1,'rgba(255,120,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c);}
+const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glow(),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));halo.scale.set(13,13,1);scene.add(halo);
+scene.add(new THREE.PointLight(0xffffff,1.8,0));
+const sun = new THREE.Mesh(new THREE.SphereGeometry(3,32,24),new THREE.MeshBasicMaterial({color:0xffbb22}));scene.add(sun);
+const data=[['Mercurio',5,0.45,0x999999],['Venus',8,0.8,0xd9aa65],['Tierra',11,0.9,0x2879df],['Marte',14,0.65,0xc54b2c],['Júpiter',19,2.3,0xd5ab87],['Saturno',25,1.9,0xe6cf92],['Urano',31,1.25,0x79d9df],['Neptuno',37,1.2,0x365dcc]];
+function label(name){const c=document.createElement('canvas');c.width=256;c.height=64;const ctx=c.getContext('2d');ctx.font='30px Arial';ctx.fillStyle='white';ctx.textAlign='center';ctx.fillText(name,128,40);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));s.scale.set(5,1.25,1);return s;}
+const sl=label('Sol');sl.position.y=4;scene.add(sl);
+const planets=[];
+const periods=[88,225,365.25,687,4333,10759,30688,60182];
+const spins=[0.08,-0.04,1,0.97,2.4,2.2,-1.4,1.5];
+function surface(color,i){const c=document.createElement('canvas');c.width=512;c.height=256;const x=c.getContext('2d');x.fillStyle='#'+color.toString(16).padStart(6,'0');x.fillRect(0,0,512,256);for(let j=0;j<6500;j++){const a=Math.random()*512,b=Math.random()*256;x.fillStyle=Math.random()<.5?'rgba(0,0,0,.07)':'rgba(255,255,255,.08)';x.fillRect(a,b,2+Math.random()*12,2+Math.random()*6);}if(i===4||i===5||i===6||i===7){for(let j=0;j<32;j++){x.fillStyle=j%2?'rgba(255,245,210,.18)':'rgba(65,40,30,.13)';x.fillRect(0,j*8,512,3+Math.random()*8);}if(i===4){x.fillStyle='#b76c48';x.beginPath();x.ellipse(350,165,32,12,0,0,Math.PI*2);x.fill();}}return new THREE.CanvasTexture(c);}
+function earthTexture(){
+ const c=document.createElement('canvas');c.width=512;c.height=256;
+ const x=c.getContext('2d');x.fillStyle='#2164ac';x.fillRect(0,0,512,256);
+ x.fillStyle='#65a35b';
+ const shapes=[[[45,48],[100,30],[155,52],[145,85],[112,95],[104,130],[80,102]],[[112,125],[153,120],[179,154],[152,207],[133,225],[124,178]],[[245,63],[290,43],[360,37],[432,60],[410,101],[360,110],[320,83],[288,100]],[[245,101],[290,96],[314,133],[282,185],[257,155]],[[395,165],[439,153],[460,183],[422,196]]];
+ for(const s of shapes){x.beginPath();s.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.closePath();x.fill();}
+ x.fillStyle='#e9f5ff';x.fillRect(0,0,512,12);x.fillRect(0,241,512,15);
+ return new THREE.CanvasTexture(c);
+}
+data.forEach(([name,r,size,color],i)=>{
+const pts=[];for(let j=0;j<128;j++){const a=j*Math.PI*2/128;pts.push(new THREE.Vector3(r*Math.cos(a),0,r*Math.sin(a)));}
+scene.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x526079})));
+const planet=new THREE.Mesh(new THREE.SphereGeometry(size,32,24),new THREE.MeshStandardMaterial({color}));const a=i*0.79+0.4;planet.position.set(r*Math.cos(a),0,r*Math.sin(a));scene.add(planet);
+planet.material.color.set(0xffffff);planet.material.map=surface(color,i);
+if(name==='Tierra'){planet.material.map=earthTexture();planet.rotation.order='ZYX';planet.rotation.z=23.4*Math.PI/180;}
+const l=label(name);l.position.copy(planet.position);l.position.y=size+0.8;scene.add(l);
+planets.push({planet,l,r,size,a,i});
+if(name==='Saturno'){const ring=new THREE.Mesh(new THREE.RingGeometry(2.3,3.5,64),new THREE.MeshBasicMaterial({color:0xb9a27b,side:THREE.DoubleSide}));ring.rotation.x=Math.PI/2-0.35;planet.add(ring);}
+});
+document.getElementById('error').textContent='Arrastrá con el mouse para cambiar la perspectiva. Usá la rueda para acercar o alejar.';
+let paused=false, focus=false;
+const pause=document.getElementById('pause');
+pause.onclick=()=>{paused=!paused;pause.textContent=paused?'Continuar':'Pausar';};
+const earth=planets[2].planet;
+const axis=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,-1.6,0),new THREE.Vector3(0,1.6,0)]),new THREE.LineBasicMaterial({color:0x7deaff,depthTest:false}));earth.add(axis);axis.visible=false;
+const info=document.getElementById('info');
+document.getElementById('earth').onclick=()=>{focus=true;axis.visible=true;info.textContent="Tierra: eje inclinado 23,4° respecto de la perpendicular orbital | Día solar: 24 h | Traslación: 365,25 días";controls.target.copy(earth.position);camera.position.copy(earth.position).add(new THREE.Vector3(3,2,5));};
+document.getElementById('all').onclick=()=>{focus=false;axis.visible=false;info.textContent="Seleccioná Ver Tierra para observar su eje y la iluminación solar.";controls.target.set(0,0,0);camera.position.set(0,46,66);};
+const clock=new THREE.Clock();
+function draw(){requestAnimationFrame(draw);const dt=Math.min(clock.getDelta(),0.05)*Number(document.getElementById('speed').value);const old=earth.position.clone();
+if(!paused){for(const p of planets){if(document.getElementById('orbit').checked){p.a-=dt*0.22*365.25/periods[p.i];p.planet.position.set(p.r*Math.cos(p.a),0,p.r*Math.sin(p.a));}if(document.getElementById('spin').checked)p.planet.rotateY(dt*1.5*spins[p.i]);p.l.position.copy(p.planet.position);p.l.position.y=p.size+0.8;}}
+if(focus){const delta=earth.position.clone().sub(old);camera.position.add(delta);controls.target.copy(earth.position);}
+controls.update();renderer.render(scene,camera);}draw();
+}catch(e){document.getElementById('error').textContent='No se pudo iniciar el modelo 3D. Revisá la conexión a internet y la compatibilidad del navegador.';}
+</script>
+</body>
+</html>
